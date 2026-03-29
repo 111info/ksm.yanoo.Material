@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Yanoo!ニュース</title>
+
+<style>
+body{margin:0;font-family:"Hiragino Kaku Gothic ProN",Arial;background:#fff}
+.topbar{background:#f6f6f6;font-size:12px;padding:5px 15px}
+.header{padding:10px 15px;border-bottom:1px solid #ddd}
+.logo{font-size:32px;color:#d00;font-weight:bold}
+.logo span{color:#000;font-size:18px}
+.nav{display:flex;gap:15px;padding:10px;border-bottom:1px solid #ddd;font-size:14px}
+.nav div:hover{color:#06c;cursor:pointer}
+
+.container{max-width:1000px;margin:auto;display:flex;gap:20px;padding:15px}
+.main{flex:3}
+.side{flex:1}
+
+.box{border:1px solid #ddd;padding:10px;margin-bottom:15px}
+.item{padding:5px 0;border-bottom:1px dotted #ccc;font-size:14px}
+
+.article{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #ddd}
+.article img{width:120px;height:80px;object-fit:cover}
+.title{font-weight:bold}
+.title:hover{color:#06c;cursor:pointer}
+.desc{font-size:13px;color:#555}
+.date{font-size:11px;color:#888}
+
+.detail img{width:100%;margin:10px 0}
+
+.comment-box{border-bottom:1px solid #ddd;padding:10px 0}
+.actions span{margin-right:10px;color:#06c;cursor:pointer}
+.reply{margin-left:15px;font-size:13px;color:#555}
+
+@media(max-width:700px){.container{flex-direction:column}}
+</style>
+</head>
+
+<body onload="init()">
+
+<div class="topbar">Yanoo! JAPAN</div>
+<div class="header"><div class="logo">Yanoo!<span>ニュース</span></div></div>
+
+<div class="nav">
+<div onclick="showHome()">トップ</div>
+<div>国内</div><div>経済</div><div>エンタメ</div>
+</div>
+
+<div class="container">
+
+<div class="main" id="main"></div>
+
+<div class="side">
+<div class="box"><b>話題</b><div id="side"></div></div>
+</div>
+
+</div>
+
+<script>
+// ===== データ =====
+const get=(k)=>JSON.parse(localStorage.getItem(k))||[];
+const set=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+
+// ===== 初期 =====
+function init(){
+  if(localStorage.getItem("view")==="article"){
+    showArticle();
+  }else{
+    showHome();
+  }
+}
+
+// ===== トップ =====
+function showHome(){
+  localStorage.setItem("view","home");
+  const articles=get("articles").reverse();
+  const topics=get("topics").reverse();
+  const main=document.getElementById("main");
+  const side=document.getElementById("side");
+
+  main.innerHTML=`
+  <div class="box"><b>トピックス</b>${topics.map(t=>`<div class="item">${t}</div>`).join("")}</div>
+  ${articles.map((a,i)=>`
+    <div class="article" onclick="openArticle(${i})">
+      <img src="${a.image}">
+      <div>
+        <div class="title">${a.title}</div>
+        <div class="desc">${a.content.substring(0,60)}...</div>
+        <div class="date">${a.date}</div>
+      </div>
+    </div>`).join("")}
+  `;
+
+  side.innerHTML=articles.slice(0,5).map(a=>`<div class="item">${a.title}</div>`).join("");
+}
+
+// ===== 記事 =====
+function openArticle(i){
+  localStorage.setItem("current",i);
+  localStorage.setItem("view","article");
+  showArticle();
+}
+
+function showArticle(){
+  const a=get("articles").reverse()[localStorage.getItem("current")];
+  const main=document.getElementById("main");
+
+  main.innerHTML=`
+  <div class="detail">
+    <h1>${a.title}</h1>
+    <div class="date">${a.date}</div>
+    <img src="${a.image}">
+    <p>${a.content}</p>
+
+    <h3>コメント</h3>
+    <select onchange="loadComments(this.value)">
+      <option value="best">おすすめ順</option>
+      <option value="new">新着順</option>
+    </select>
+
+    <input id="c_name" placeholder="名前">
+    <textarea id="c_text" placeholder="コメント"></textarea>
+    <button onclick="postComment()">投稿</button>
+
+    <div id="comments"></div>
+  </div>`;
+
+  loadComments();
+}
+
+// ===== コメント =====
+function getC(){return JSON.parse(localStorage.getItem("comments"))||{}}
+function saveC(d){localStorage.setItem("comments",JSON.stringify(d))}
+
+function postComment(){
+  const name=c_name.value||"名無しさん";
+  const text=c_text.value;
+  if(!text)return;
+
+  if(["死ね","バカ"].some(w=>text.includes(w)))return alert("NG");
+
+  let data=getC();
+  const id=localStorage.getItem("current");
+
+  if(!data[id])data[id]=[];
+
+  data[id].push({id:Date.now(),name,text,good:0,bad:0,replies:[],date:new Date().toLocaleString()});
+
+  saveC(data);
+  loadComments();
+}
+
+function loadComments(type="best"){
+  const id=localStorage.getItem("current");
+  let data=getC()[id]||[];
+  const wrap=document.getElementById("comments");
+
+  wrap.innerHTML="";
+
+  if(type==="best"){
+    data.sort((a,b)=>(b.good-b.bad)-(a.good-a.bad));
+  }else{
+    data.sort((a,b)=>b.id-a.id);
+  }
+
+  data.forEach(c=>{
+    wrap.innerHTML+=`
+    <div class="comment-box">
+      <b>${c.name}</b> <span class="date">${c.date}</span>
+      <p>${c.text}</p>
+      <div class="actions">
+        <span onclick="vote(${c.id},'good')">👍 ${c.good}</span>
+        <span onclick="vote(${c.id},'bad')">👎 ${c.bad}</span>
+        <span onclick="reply(${c.id})">返信</span>
+      </div>
+      ${c.replies.map(r=>`<div class="reply">↳ ${r.text}</div>`).join("")}
+    </div>`;
+  });
+}
+
+function vote(id,type){
+  let data=getC();
+  const aid=localStorage.getItem("current");
+
+  data[aid].forEach(c=>{
+    if(c.id===id)c[type]++;
+  });
+
+  saveC(data);
+  loadComments();
+}
+
+function reply(id){
+  const text=prompt("返信");
+  if(!text)return;
+
+  let data=getC();
+  const aid=localStorage.getItem("current");
+
+  data[aid].forEach(c=>{
+    if(c.id===id)c.replies.push({text});
+  });
+
+  saveC(data);
+  loadComments();
+}
+</script>
+
+</body>
+</html>
