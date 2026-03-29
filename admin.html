@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Yanoo管理</title>
+
+<style>
+body{font-family:sans-serif;padding:20px}
+input,textarea{width:100%;padding:10px;margin-bottom:10px;border:1px solid #ccc}
+button{padding:10px;background:#d00;color:#fff;border:none}
+</style>
+</head>
+
+<body>
+
+<h2>記事投稿</h2>
+<input id="title" placeholder="タイトル">
+<input id="image" placeholder="画像URL">
+<textarea id="content" placeholder="本文"></textarea>
+<button onclick="post()">投稿</button>
+
+<h2>トピック</h2>
+<input id="topic">
+<button onclick="topicAdd()">追加</button>
+
+<script>
+const get=(k)=>JSON.parse(localStorage.getItem(k))||[];
+const set=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+
+function post(){
+  let a=get("articles");
+  a.push({
+    title:title.value,
+    image:image.value,
+    content:content.value,
+    date:new Date().toLocaleString()
+  });
+  set("articles",a);
+  alert("投稿完了");
+}
+
+function topicAdd(){
+  let t=get("topics");
+  t.push(topic.value);
+  set("topics",t);
+  alert("追加完了");
+}
+</script>
+
+</body>
+</html>
